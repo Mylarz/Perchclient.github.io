@@ -1,0 +1,25 @@
+name: Verify public Perch setup
+on:
+  push:
+    branches: [stage/perch-104]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Assemble verified public installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat setup-parts/*.part > "$RUNNER_TEMP/Perch.exe"
+          cd "$RUNNER_TEMP"
+          echo 'fd68246870f46a3ace87ba54f1c228cfa7d35fb418121eae3aefd5673ad94bfd  Perch.exe' | sha256sum --check
+          python3 -c 'import json,base64;print(json.dumps({"content":base64.b64encode(open("Perch.exe","rb").read()).decode(),"encoding":"base64"}))' > blob.json
+          sha=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input blob.json --jq .sha)
+          echo "$sha"
+          test "$sha" = '2b5e9182bd0c3d4674dd0e27dfeba7d8b49c7189'
